@@ -1,6 +1,6 @@
 # Copyright (c) [2026] [InstrumentsResponse]
 # This software is licensed under the MIT License.
-# See the LICENSE file for details..
+# See the LICENSE file for details.
 import os
 import sys
 import time
@@ -1019,7 +1019,33 @@ class PFIDFitterApp(QMainWindow):
         QMessageBox.critical(self, "PFID Analysis Error", message)
         self.results_text_edit.setText(f"ERROR: {message}")
 
-    
+    def export_fit_results(self):
+        if self.results_data is None:
+            QMessageBox.warning(self, "No Data", "Please run the PFID fit analysis before exporting.")
+            return
+
+        (best_fit, A_final, r_squared, probe, time, data_interp, fit_report_string, result, num_components) = self.results_data
+        file_path, _ = QFileDialog.getSaveFileName(self, "Save PFID Fit Data", "", "CSV Files (*.csv)")
+        if not file_path: return
+
+        dir_name = os.path.dirname(file_path)
+        base_name = os.path.basename(file_path).split('.')[0]
+
+        try:
+            report_path = os.path.join(dir_name, f"{base_name}_PFID_report.txt")
+            with open(report_path, 'w', encoding='utf-8') as f:
+                f.write(fit_report_string)
+
+            header = ["Time (abs_ps)"] + [f"{p:.2f}" for p in probe]
+            data_to_export = np.hstack((time[:, np.newaxis], data_interp))
+            fit_to_export = np.hstack((time[:, np.newaxis], best_fit))
+            pd.DataFrame(data_to_export, columns=header).to_csv(os.path.join(dir_name, f"{base_name}_PFID_interpolated_data.csv"), index=False)
+            pd.DataFrame(fit_to_export, columns=header).to_csv(os.path.join(dir_name, f"{base_name}_PFID_fitted_data.csv"), index=False)
+            QMessageBox.information(self, "Export Successful", f"Results exported to:\n{dir_name}")
+        except Exception as e:
+            QMessageBox.critical(self, "Export Error", f"Error during export: {e}")
+
+
 class GlobalFitApp(QMainWindow):
     def __init__(self, x_axis_data=None, y_axis_data=None, two_d_spectrum_data=None, parent=None,
                  x_axis_label='Probe wavenumber', y_axis_label='Time', z_axis_label='ΔOD',
