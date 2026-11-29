@@ -77,6 +77,7 @@ jobs:
   # STEP 3: Combine everything into one single Release
   create-release:
     needs: [build-binaries, create-windows-installer]
+    if: ${{ !cancelled() && needs.create-windows-installer.result == 'success' }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -88,11 +89,18 @@ jobs:
 
       - name: Prepare Release Assets
         run: |
-          mkdir assets
+          mkdir -p assets
           
-          cd all-artifacts/Kaalen-macos-14 && zip -r ../../assets/Kaalen-v3-macOS.zip . && cd ../..
-          cd all-artifacts/Kaalen-ubuntu-22.04 && zip -r ../../assets/Kaalen-v3-Linux.zip Kaalen_v3 && cd ../..
+          # Zip Mac and Linux artifacts if those matrix legs succeeded
+          if [ -d "all-artifacts/Kaalen-macos-14" ]; then
+            (cd all-artifacts/Kaalen-macos-14 && zip -r ../../assets/Kaalen-v3-macOS.zip .)
+          fi
           
+          if [ -d "all-artifacts/Kaalen-ubuntu-22.04/Kaalen_v3" ]; then
+            (cd all-artifacts/Kaalen-ubuntu-22.04 && zip -r ../../assets/Kaalen-v3-Linux.zip Kaalen_v3)
+          fi
+          
+          # Copy the compiled Windows Setup.exe
           cp all-artifacts/Kaalen-Windows-Setup/Kaalen_v3_windows_Setup.exe assets/Kaalen_v3_Windows_Setup.exe
 
       - name: Create Release
