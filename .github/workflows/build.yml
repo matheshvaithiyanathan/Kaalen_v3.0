@@ -11,6 +11,7 @@ jobs:
     name: Build Binary (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     strategy:
+      fail-fast: false
       matrix:
         os: [windows-latest, macos-14, ubuntu-22.04]
     
@@ -21,22 +22,18 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
-          python-version: '3.10'
+          python-version: '3.11'
 
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install pyinstaller==6.2.0 -r requirements.txt
-          # EXPLICITLY install the missing dependencies so PyInstaller can actually find them!
+          pip install "pyinstaller>=6.11.0" -r requirements.txt
           pip install platformdirs jaraco.text
 
       - name: Build with PyInstaller
-        # We use the .spec file for ALL OSes to enforce a "onedir" (folder) build.
-        # This guarantees the hiddenimports fix is applied to Windows, Mac, and Linux.
         run: |
           python -m PyInstaller -y --clean Kaalen_v3.spec
           
-          # For Linux, grant execution permissions to the generated binary inside the folder
           if [ "${{ matrix.os }}" == "ubuntu-22.04" ]; then
             chmod +x dist/Kaalen_v3/Kaalen_v3
           fi
@@ -49,10 +46,11 @@ jobs:
           path: dist/
           retention-days: 1
 
-  # STEP 2: Create the Windows Installer (Runs only AFTER windows binary is built)
+  # STEP 2: Create the Windows Installer (Runs as long as Windows succeeded)
   create-windows-installer:
     name: Compile Windows Installer
     needs: build-binaries
+    if: ${{ !cancelled() }}
     runs-on: windows-latest
     steps:
       - name: Checkout Repository
@@ -68,7 +66,6 @@ jobs:
         run: choco install innosetup --no-progress
 
       - name: Compile Installer
-        # This compiles the installer using the folder outputted by the Windows build step
         run: '& "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" "Kaalen_v3_Installer.iss"'
 
       - name: Upload Installer Artifact
@@ -93,12 +90,9 @@ jobs:
         run: |
           mkdir assets
           
-          # Zip the contents of the Mac and Linux artifact folders 
-          # We use '.' to grab everything inside the downloaded artifact directory
           cd all-artifacts/Kaalen-macos-14 && zip -r ../../assets/Kaalen-v3-macOS.zip . && cd ../..
           cd all-artifacts/Kaalen-ubuntu-22.04 && zip -r ../../assets/Kaalen-v3-Linux.zip Kaalen_v3 && cd ../..
           
-          # Copy the compiled Windows Setup.exe
           cp all-artifacts/Kaalen-Windows-Setup/Kaalen_v3_windows_Setup.exe assets/Kaalen_v3_Windows_Setup.exe
 
       - name: Create Release
