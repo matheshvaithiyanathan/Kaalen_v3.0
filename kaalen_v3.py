@@ -1,6 +1,6 @@
 # Copyright (c) [2026] [InstrumentsResponse]
 # This software is licensed under the MIT License.
-# See the LICENSE file for details.
+# See the LICENSE file for details..
 import os
 import sys
 import time
